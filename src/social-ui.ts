@@ -218,7 +218,33 @@ export class SocialUI {
         this.api.active = false;
       }
     });
+    // The dialog itself receives both backdrop clicks and clicks on its empty space.
+    // Check both ends of the gesture so dragging out of the profile cannot close it.
+    const onBackdrop = (event: MouseEvent) => {
+      if (event.target !== this.#profile) return false;
+      const { left, right, top, bottom } = this.#profile.getBoundingClientRect();
+      return (
+        event.clientX < left || event.clientX >= right ||
+        event.clientY < top || event.clientY >= bottom
+      );
+    };
+    let backdropPress = false;
+    this.#profile.addEventListener('pointerdown', (event) => {
+      backdropPress = event.isPrimary && event.button === 0 && onBackdrop(event);
+    }, true);
+    this.#profile.addEventListener('pointercancel', () => {
+      backdropPress = false;
+    });
+    this.#profile.addEventListener('click', (event) => {
+      const dismiss = backdropPress && onBackdrop(event);
+      backdropPress = false;
+      if (!dismiss) return;
+      // Preserve unfinished edits when viewing your own profile.
+      if (this.#profile.querySelector('.profile-name-edit, .profile-edit-actions, .profile-appearance-edit')) return;
+      this.#profile.close();
+    });
     this.#profile.addEventListener('close', () => {
+      backdropPress = false;
       this.#profileDataReturn?.();
       this.#reportPopup?.dispose();
       this.#avatarPopup?.dispose();
