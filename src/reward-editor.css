@@ -90,3 +90,6 @@
  .player-profile .reward-option{grid-template-rows:40px 18px auto}
 }
 @media(max-height:500px){.player-profile .reward-options:not(.reward-banner-panel){max-height:none;overflow:visible}}
+.reward-pool-tracks { max-height: min(36vh, 280px); overflow: auto; overscroll-behavior: contain; margin: 8px 0 0; padding: 0; list-style: none; }
+.reward-pool-tracks li { padding: 5px 8px; border-top: 1px solid var(--pc-line); }
+.reward-option[data-reward-id="tracks-title-60"][aria-haspopup] .reward-goal::after { content: '›'; color: var(--pc-gold); }

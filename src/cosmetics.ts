@@ -37,6 +37,8 @@ export interface CosmeticCollection extends EquippedCosmetics {
   items: {
     id: string;
     unlocked: boolean;
+    missing_tracks?: string[];
+    pool_name?: string;
     progress: number;
     target: number;
     variant?: string | null;
@@ -159,6 +161,7 @@ export function paintPlayerAchievements(slots: HTMLElement, looks: EquippedCosme
   }
 }
 export function requirement(item: CosmeticItem) {
+  if (item.metric === 'pool_complete') return 'Finish every ranked track in a single season';
   const rankReward = /^season(\d+)_rank$/.exec(item.metric);
   if (rankReward) return `Awarded at the end of Season ${rankReward[1]}`;
   const season = /^season(\d+)_(bronze|silver|gold|platinum|diamond|master|grandmaster)$/.exec(
@@ -197,6 +200,7 @@ export function rewardCondition(item: Pick<CosmeticItem, 'metric'>) {
     best_streak: { label: 'Consecutive ranked wins' },
     streak_breaks: { label: 'Beat a 2+ win streak', note: 'Ranked · No departures' },
     pb_improvements: { label: 'Ranked PB improvements', note: 'First times excluded' },
+    pool_complete: { label: 'Finish every track in one ranked season' },
     distinct_tracks: { label: 'Ranked tracks finished' },
   };
   return (

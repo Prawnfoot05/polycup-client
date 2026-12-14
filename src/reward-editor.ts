@@ -22,6 +22,7 @@ import {
   equipFamilyTier,
 } from './reward-families.ts';
 import { socialIcon } from './social-icons.ts';
+import { tracks } from '../supabase/catalogs/polytrack-0.6.3.json';
 import css from './reward-editor.css';
 export const rewardEditorCSS = css;
 let editorCount = 0;
@@ -40,14 +41,16 @@ export const rewardGoal = (progress: number, target: number) => {
   row.append(bar, h('span', `${Math.min(progress, target)} / ${target}`));
   return row;
 };
-const conditionBlock = (item: CosmeticItem, state: { progress: number; unlocked: boolean }) => {
+const conditionBlock = (item: CosmeticItem, state: CosmeticCollection['items'][number]) => {
   const block = h('span', undefined, 'reward-condition');
   const condition = rewardCondition(item);
   block.append(h('span', condition.label, 'reward-condition-label'));
   if (condition.note) block.append(h('small', condition.note, 'reward-condition-note'));
-  if (item.metric.startsWith('season'))
+  if (item.metric === 'pool_complete' && state.unlocked)
+    block.append(h('span', 'Unlocked', 'reward-condition-state'));
+  else if (item.metric.startsWith('season'))
     block.append(h('span', state.unlocked ? 'Awarded' : 'Pending', 'reward-condition-state'));
-  else if (item.metric !== 'open') block.append(rewardGoal(state.progress, item.target));
+  else if (item.metric !== 'open') block.append(rewardGoal(state.progress, state.target ?? item.target));
   return block;
 };
 export function rewardEditor(
@@ -103,7 +106,9 @@ export function rewardEditor(
     clearTimeout(closeTimer);
     closeTimer = setTimeout(hidePreview, 180);
   };
-  form.addEventListener('wheel', hidePreview, { passive: true });
+  form.addEventListener('wheel', event => {
+    if (!tooltip.contains(event.target as Node)) hidePreview();
+  }, { passive: true });
   tooltip.onpointerenter = () => clearTimeout(closeTimer);
   tooltip.onpointerleave = (event) => {
     if (event.pointerType === 'mouse') scheduleHide();
@@ -121,6 +126,22 @@ export function rewardEditor(
       previewAnchor = undefined;
     }
   });
+  const showPool = (anchor: HTMLButtonElement, state: CosmeticCollection['items'][number]) => {
+    hidePreview();
+    previewAnchor = anchor;
+    anchor.setAttribute('aria-expanded', 'true');
+    const heading = h('strong', state.pool_name + ' · Tracks remaining');
+    const list = h('ul', undefined, 'reward-pool-tracks');
+    list.tabIndex = 0;
+    for (const id of state.missing_tracks ?? []) {
+      const track = tracks.find(track => track.id === id);
+      list.append(h('li', track?.name ?? id.slice(0, 10)));
+    }
+    tooltip.setAttribute('aria-label', heading.textContent!);
+    tooltip.replaceChildren(heading, list);
+    positionTooltip(anchor);
+    list.focus({ preventScroll: true });
+  };
   const showFamily = (anchor: HTMLButtonElement, tiers: CosmeticItem[]) => {
     clearTimeout(hoverTimer);
     clearTimeout(closeTimer);
@@ -181,6 +202,9 @@ export function rewardEditor(
       strip.append(button);
     }
     tooltip.replaceChildren(heading, strip);
+    positionTooltip(anchor);
+  };
+  const positionTooltip = (anchor: HTMLButtonElement) => {
     tooltip.showPopover();
     const a = anchor.getBoundingClientRect(),
       box = tooltip.getBoundingClientRect();
@@ -356,6 +380,18 @@ export function rewardEditor(
       } else {
         if (!state.unlocked) button.prepend(lockGlyph());
         button.append(conditionBlock(item, state));
+      }
+      if (item.metric === 'pool_complete' && !state.unlocked && state.missing_tracks?.length) {
+        button.removeAttribute('aria-disabled');
+        button.removeAttribute('aria-pressed');
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.setAttribute('aria-controls', tooltip.id);
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('aria-label', item.name + ' · Show remaining tracks');
+        button.title = 'Show remaining tracks';
+        button.onclick = () => showPool(button, state);
+        grid.append(button);
+        continue;
       }
       button.onclick = (event) => {
         if (family) {
